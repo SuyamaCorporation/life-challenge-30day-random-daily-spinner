@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>人生チャレンジ30日ランダムスピナー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes spin-slow {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spin-anim { animation: spin-slow 0.8s ease-out; }
+    .wheel-segment { transition: all 0.3s; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-purple-900 via-indigo-900 to-blue-900 min-h-screen text-white">
+  <div class="container mx-auto px-4 py-8 max-w-2xl">
+    <h1 class="text-3xl font-bold text-center mb-2 text-yellow-300">🎯 人生チャレンジ30日</h1>
+    <p class="text-center text-indigo-200 mb-6 text-sm">毎日スピンして今日の小さなチャレンジに挑戦しよう！</p>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-3 gap-3 mb-6">
+      <div class="bg-white/10 rounded-xl p-3 text-center">
+        <div class="text-2xl font-bold text-yellow-300" id="streak-count">0</div>
+        <div class="text-xs text-indigo-200">連続日数 🔥</div>
+      </div>
+      <div class="bg-white/10 rounded-xl p-3 text-center">
+        <div class="text-2xl font-bold text-green-300" id="total-done">0</div>
+        <div class="text-xs text-indigo-200">達成済み ✅</div>
+      </div>
+      <div class="bg-white/10 rounded-xl p-3 text-center">
+        <div class="text-2xl font-bold text-blue-300" id="days-left">30</div>
+        <div class="text-xs text-indigo-200">残り日数 📅</div>
+      </div>
+    </div>
+
+    <!-- Spinner Area -->
+    <div class="flex flex-col items-center mb-6">
+      <div class="relative w-56 h-56 mb-4" id="wheel-container">
+        <canvas id="wheel-canvas" width="224" height="224" class="rounded-full shadow-2xl"></canvas>
+        <!-- Arrow -->
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl pointer-events-none" style="filter: drop-shadow(0 0 8px rgba(0,0,0,0.8))">🎯</div>
+      </div>
+      <button
+        id="spin-btn"
+        aria-label="スピンしてチャレンジを決定する"
+        class="bg-yellow-400 hover:bg-yellow-300 text-black font-bold py-3 px-10 rounded-full text-lg transition-all shadow-lg hover:shadow-yellow-400/50 active:scale-95"
+      >
+        スピン！
+      </button>
+    </div>
+
+    <!-- Today's Challenge -->
+    <div id="challenge-card" class="bg-white/10 rounded-2xl p-5 mb-6 hidden">
+      <div class="text-xs text-indigo-300 mb-1">今日のチャレンジ</div>
+      <div class="text-xl font-bold mb-1" id="challenge-emoji"></div>
+      <div class="text-lg font-semibold mb-3" id="challenge-text"></div>
+      <div class="text-sm text-indigo-200 mb-4" id="challenge-desc"></div>
+      <div class="flex gap-3">
+        <button
+          id="done-btn"
+          aria-label="チャレンジ達成"
+          class="flex-1 bg-green-500 hover:bg-green-400 text-white font-bold py-2 rounded-xl transition-all"
+        >
+          ✅ 達成！
+        </button>
+        <button
+          id="skip-btn"
+          aria-label="チャレンジをスキップ"
+          class="flex-1 bg-white/20 hover:bg-white/30 text-white font-bold py-2 rounded-xl transition-all"
+        >
+          ⏭ スキップ
+        </button>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="bg-white/10 rounded-2xl p-4">
+      <h2 class="font-bold mb-3 text-indigo-200">📜 チャレンジ履歴</h2>
+      <div id="history-list" class="space-y-2 max-h-48 overflow-y-auto">
+        <div class="text-sm text-indigo-300 text-center py-4">まだ記録がありません</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CHALLENGES = [
+      { emoji: '🗣️', text: '公園で知らない人に話しかける', desc: '笑顔で「こんにちは」から始めよう' },
+      { emoji: '🍳', text: '新しい料理を作る', desc: 'レシピサイトで見たことない料理に挑戦' },
+      { emoji: '📖', text: '10ページ本を読む', desc: '積読の1冊を手に取ってみよう' },
+      { emoji: '🌅', text: '日の出を見る', desc: '早起きして新しい一日を感じよう' },
+      { emoji: '🧘', text: '5分瞑想する', desc: '静かな場所で深呼吸を繰り返そう' },
+      { emoji: '✉️', text: '手書きの手紙を書く', desc: '大切な人へ想いを手書きで伝えよう' },
+      { emoji: '🚶', text: '新しい道を歩く', desc: 'いつもと違うルートを探検しよう' },
+      { emoji: '💪', text: '20回スクワットをする', desc: '今すぐここでやってみよう' },
+      { emoji: '🎨', text: '絵を描いてみる', desc: '上手さは関係ない、楽しんで描こう' },
+      { emoji: '🎵', text: '新しい音楽ジャンルを聴く', desc: '普段聴かないジャンルを30分試そう' },
+      { emoji: '🌱', text: '植物に水をあげる', desc: '観葉植物や家の花を大切にしよう' },
+      { emoji: '😊', text: '3人に感謝を伝える', desc: '小さなことでいい、素直に言葉にしよう' },
+      { emoji: '🍵', text: 'カフェで一人時間を作る', desc: 'スマホを置いて30分ぼーっとしよう' },
+      { emoji: '📸', text: '今日の美しいものを撮影', desc: '街や自然の中で「いいな」を探そう' },
+      { emoji: '🎲', text: 'サイコロで夕食を決める', desc: '1〜6に料理を割り当てて運に任せよう' },
+      { emoji: '🤸', text: '新しい体を動かす遊びをする', desc: 'フリスビー・縄跳びなど試してみよう' },
+      { emoji: '🌙', text: '星空を10分眺める', desc: '夜空の下でのんびり過ごそう' },
+      { emoji: '🧹', text: '普段掃除しない場所を掃除', desc: '棚の裏・引き出しの中を整理しよう' },
+      { emoji: '🌊', text: '川・海・湖を訪れる', desc: '水辺に座って自然を感じよう' },
+      { emoji: '🎯', text: 'ダーツや的当てを試す', desc: 'ゲームセンターやオンラインで挑戦しよう' },
+      { emoji: '🍎', text: '1日野菜たっぷりの食事', desc: 'サラダやスムージーで体に優しく' },
+      { emoji: '📝', text: 'ジャーナリングをする', desc: '今日の気持ちをノートに自由に書こう' },
+      { emoji: '🤝', text: 'ボランティア活動を調べる', desc: '地域のボランティア情報を1つ探そう' },
+      { emoji: '🧩', text: 'パズルを解く', desc: 'クロスワード・数独・ジグソーに挑戦' },
+      { emoji: '🌸', text: '公園でピクニック', desc: 'お弁当を持って外でのんびり食べよう' },
+      { emoji: '📺', text: 'TED Talkを1本見る', desc: '新しい知識やアイデアに触れよう' },
+      { emoji: '🎪', text: '行ったことのない場所へ行く', desc: '地元の知らないスポットを発見しよう' },
+      { emoji: '🍞', text: 'パンやお菓子を手作り', desc: 'シンプルなレシピから始めよう' },
+      { emoji: '🔭', text: '何か新しいことを学ぶ', desc: 'YouTube・本・アプリで15分学習しよう' },
+      { emoji: '🕺', text: '好きな音楽に合わせて踊る', desc: '一人で部屋でもOK、自由に体を動かそう' },
+    ];
+
+    const COLORS = [
+      '#ef4444','#f97316','#eab308','#22c55e','#06b6d4',
+      '#6366f1','#ec4899','#14b8a6','#f59e0b','#84cc16'
+    ];
+
+    let state = JSON.parse(localStorage.getItem('challenge30') || 'null') || {
+      history: [],
+      streak: 0,
+      lastDate: null,
+      todayChallenge: null,
+      todayStatus: null,
+    };
+
+    const todayStr = new Date().toLocaleDateString('ja-JP');
+
+    function saveState() {
+      localStorage.setItem('challenge30', JSON.stringify(state));
+    }
+
+    function updateStats() {
+      document.getElementById('streak-count').textContent = state.streak;
+      document.getElementById('total-done').textContent = state.history.filter(h => h.status === 'done').length;
+      document.getElementById('days-left').textContent = Math.max(0, 30 - state.history.length);
+    }
+
+    function drawWheel(angle) {
+      const canvas = document.getElementById('wheel-canvas');
+      const ctx = canvas.getContext('2d');
+      const cx = 112, cy = 112, r = 108;
+      const n = 10;
+      const sliceAngle = (2 * Math.PI) / n;
+      ctx.clearRect(0, 0, 224, 224);
+      for (let i = 0; i < n; i++) {
+        const start = angle + i * sliceAngle;
+        const end = start + sliceAngle;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, start, end);
+        ctx.closePath();
+        ctx.fillStyle = COLORS[i];
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      // Center circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, 20, 0, 2 * Math.PI);
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    let wheelAngle = 0;
+    drawWheel(wheelAngle);
+
+    function spinWheel(targetIndex) {
+      const canvas = document.getElementById('wheel-canvas');
+      const n = 10;
+      const sliceAngle = (2 * Math.PI) / n;
+      // Spin to land on targetIndex
+      const targetAngle = -(targetIndex * sliceAngle + sliceAngle / 2) + Math.PI * 10;
+      const duration = 2000;
+      const startAngle = wheelAngle;
+      const startTime = performance.now();
+
+      function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(elapsed / duration, 1);
+        wheelAngle = startAngle + (targetAngle - startAngle) * easeOut(t);
+        drawWheel(wheelAngle);
+        if (t < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          wheelAngle = targetAngle % (2 * Math.PI);
+          showChallenge();
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function showChallenge() {
+      const c = state.todayChallenge;
+      const card = document.getElementById('challenge-card');
+      card.classList.remove('hidden');
+      document.getElementById('challenge-emoji').textContent = c.emoji;
+      document.getElementById('challenge-text').textContent = c.text;
+      document.getElementById('challenge-desc').textContent = c.desc;
+
+      const doneBtn = document.getElementById('done-btn');
+      const skipBtn = document.getElementById('skip-btn');
+
+      if (state.todayStatus === 'done') {
+        doneBtn.textContent = '✅ 達成済み！';
+        doneBtn.disabled = true;
+        doneBtn.classList.add('opacity-50');
+        skipBtn.classList.add('hidden');
+      } else if (state.todayStatus === 'skip') {
+        skipBtn.textContent = '⏭ スキップ済み';
+        skipBtn.disabled = true;
+        skipBtn.classList.add('opacity-50');
+        doneBtn.classList.add('hidden');
+      } else {
+        doneBtn.textContent = '✅ 達成！';
+        doneBtn.disabled = false;
+        doneBtn.classList.remove('opacity-50', 'hidden');
+        skipBtn.textContent = '⏭ スキップ';
+        skipBtn.disabled = false;
+        skipBtn.classList.remove('opacity-50', 'hidden');
+      }
+    }
+
+    function updateHistory() {
+      const list = document.getElementById('history-list');
+      list.innerHTML = '';
+      if (state.history.length === 0) {
+        const el = document.createElement('div');
+        el.className = 'text-sm text-indigo-300 text-center py-4';
+        el.textContent = 'まだ記録がありません';
+        list.appendChild(el);
+        return;
+      }
+      [...state.history].reverse().forEach(h => {
+        const el = document.createElement('div');
+        el.className = 'flex items-center gap-2 text-sm bg-white/5 rounded-lg px-3 py-2';
+        const statusEl = document.createElement('span');
+        statusEl.textContent = h.status === 'done' ? '✅' : '⏭';
+        const dateEl = document.createElement('span');
+        dateEl.className = 'text-indigo-300 text-xs';
+        dateEl.textContent = h.date;
+        const textEl = document.createElement('span');
+        textEl.className = 'flex-1 truncate';
+        textEl.textContent = h.emoji + ' ' + h.text;
+        el.appendChild(statusEl);
+        el.appendChild(dateEl);
+        el.appendChild(textEl);
+        list.appendChild(el);
+      });
+    }
+
+    // Check if today already has a challenge
+    if (state.todayDate === todayStr && state.todayChallenge) {
+      showChallenge();
+    }
+
+    document.getElementById('spin-btn').addEventListener('click', () => {
+      if (state.todayDate === todayStr && state.todayChallenge) {
+        showChallenge();
+        return;
+      }
+      // Pick random challenge not done recently
+      const recentTexts = state.history.slice(-10).map(h => h.text);
+      const available = CHALLENGES.filter(c => !recentTexts.includes(c.text));
+      const pool = available.length > 0 ? available : CHALLENGES;
+      const idx = Math.floor(Math.random() * pool.length);
+      state.todayChallenge = pool[idx];
+      state.todayDate = todayStr;
+      state.todayStatus = null;
+      saveState();
+      spinWheel(Math.floor(Math.random() * 10));
+    });
+
+    document.getElementById('done-btn').addEventListener('click', () => {
+      if (state.todayStatus) return;
+      state.todayStatus = 'done';
+      // Update streak
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = yesterday.toLocaleDateString('ja-JP');
+      if (state.lastDate === yesterdayStr || state.history.length === 0) {
+        state.streak++;
+      } else if (state.lastDate !== todayStr) {
+        state.streak = 1;
+      }
+      state.lastDate = todayStr;
+      state.history.push({
+        date: todayStr,
+        emoji: state.todayChallenge.emoji,
+        text: state.todayChallenge.text,
+        status: 'done',
+      });
+      saveState();
+      updateStats();
+      updateHistory();
+      showChallenge();
+    });
+
+    document.getElementById('skip-btn').addEventListener('click', () => {
+      if (state.todayStatus) return;
+      state.todayStatus = 'skip';
+      state.streak = 0;
+      state.lastDate = todayStr;
+      state.history.push({
+        date: todayStr,
+        emoji: state.todayChallenge.emoji,
+        text: state.todayChallenge.text,
+        status: 'skip',
+      });
+      saveState();
+      updateStats();
+      updateHistory();
+      showChallenge();
+    });
+
+    updateStats();
+    updateHistory();
+  </script>
+</body>
+</html>
